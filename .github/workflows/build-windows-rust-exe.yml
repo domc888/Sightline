@@ -1,0 +1,47 @@
+name: Build Windows 10 & 11 Rust EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop-rust/**'
+      - 'src-tauri/**'
+      - '.github/workflows/build-windows-rust-exe.yml'
+
+jobs:
+  build-windows-rust:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            desktop-rust/src-tauri
+            src-tauri
+
+      - name: Install Tauri v2 CLI
+        shell: pwsh
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build Windows NSIS .exe installer (Rust / Tauri v2)
+        shell: pwsh
+        run: |
+          if (Test-Path "desktop-rust/src-tauri/Cargo.toml") {
+            Set-Location desktop-rust
+          }
+          cargo tauri build --bundles nsis
+
+      - name: Upload Windows Rust .exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sightline-Rust-Windows-Installer
+          path: |
+            desktop-rust/src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
